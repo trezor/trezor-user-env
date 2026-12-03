@@ -39,6 +39,7 @@ from trezorlib.transport.udp import UdpTransport
 import binaries
 import bridge
 import helpers
+import redaction
 import vnc
 
 # TODO: consider creating a class from this module to avoid these globals
@@ -103,7 +104,7 @@ original_bridge_post = monkey_patch_bridge.CONNECTION.post
 def bridge_post_with_timeout(url: str, data=None, **kwargs):
     global last_bridge_url
     last_bridge_url = url
-    log(f"Bridge POST {url}, data: {data}")
+    log(f"Bridge POST {url}")
     if "timeout" not in kwargs:
         kwargs["timeout"] = 5
     return original_bridge_post(url, data=data, **kwargs)
@@ -340,7 +341,7 @@ def start(
 
     # Conditionally redirecting the output to a logfile instead of terminal/stdout
     if output_to_logfile:
-        logfile = open(helpers.EMU_BRIDGE_LOG, "a")
+        logfile = redaction.open_redacting_logfile(helpers.EMU_BRIDGE_LOG)
     else:
         logfile = sys.stdout  # type: ignore
 
@@ -379,6 +380,10 @@ def start(
         EMULATOR = None
         MODEL_RUNNING = None
         raise
+    finally:
+        # The emulator holds its own copy; ours would keep the redaction thread waiting forever.
+        if output_to_logfile:
+            logfile.close()
 
     log(f"Emulator spawned. PID: {EMULATOR.process.pid}. CMD: {EMULATOR.process.args}")  # type: ignore
 
