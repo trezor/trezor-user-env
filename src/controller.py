@@ -5,7 +5,9 @@ import json
 import os
 import traceback
 from copy import deepcopy
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Any, Union
+from urllib.parse import urlparse
 
 from trezorlib import messages
 from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK
@@ -584,10 +586,24 @@ async def handler(websocket, path) -> None:
             return
 
 
+# Browsers let any website open a websocket to localhost, and always send the page's
+# Origin with it. Accept only pages served from this machine (dashboard, browser tests)
+# and clients without an Origin (Python/Node tests, MCP server).
+LOCAL_HOSTNAMES = ("localhost", "127.0.0.1", "::1")
+
+
+async def reject_foreign_origin(path, request_headers):
+    origin = request_headers.get("Origin")
+    if origin is None or urlparse(origin).hostname in LOCAL_HOSTNAMES:
+        return None  # continue with the websocket handshake
+    log(f"Rejected websocket connection from origin {origin}", "red")
+    return HTTPStatus.FORBIDDEN, [], b"Origin not allowed\n"
+
+
 def start() -> None:
     log(f"Starting websocket server (controller.py) at {IP}:{PORT}")
 
-    server = serve(handler, IP, PORT)
+    server = serve(handler, IP, PORT, process_request=reject_foreign_origin)
 
     asyncio.get_event_loop().run_until_complete(server)
     asyncio.get_event_loop().run_forever()

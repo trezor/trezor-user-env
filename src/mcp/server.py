@@ -10,6 +10,7 @@ import websockets
 from vncdotool import api as vncapi
 
 from mcp.server.fastmcp import FastMCP, Image
+from mcp.server.transport_security import TransportSecuritySettings
 
 # Emulator display dimensions (the SDL2 window rendered on the virtual framebuffer)
 EMULATOR_W = 412
@@ -30,7 +31,17 @@ SCREENSHOT_DIR = os.path.join(
     "mcp-screenshots",
 )
 
-mcp = FastMCP("trezor-emulator", host="0.0.0.0", port=MCP_PORT)
+# FastMCP enables DNS-rebinding protection only when bound to localhost; we bind to 0.0.0.0
+# (for Docker), so enable it explicitly. Websites can then not reach the MCP server.
+mcp = FastMCP(
+    "trezor-emulator",
+    host="0.0.0.0",
+    port=MCP_PORT,
+    transport_security=TransportSecuritySettings(
+        allowed_hosts=["localhost:*", "127.0.0.1:*", "[::1]:*"],
+        allowed_origins=["http://localhost:*", "http://127.0.0.1:*", "http://[::1]:*"],
+    ),
+)
 
 
 def log(text: str) -> None:
