@@ -15,6 +15,7 @@ import binaries
 import bridge
 import emulator
 import helpers
+import redaction
 import tropic_model
 from bitcoin_regtest.rpc import BTCJsonRPC
 
@@ -102,13 +103,13 @@ class ResponseGetter:
         self.request_id = self.request_dict.get("id", "unknown")
 
         if self.command != "background-check":
-            log(f"Request: {self.request_dict}")
+            log(f"Request: {redaction.redact_request(self.request_dict)}")
 
         try:
             command_response = self.run_command_and_get_its_response()
             websocket_response = self.generate_websocket_response(command_response)
             if "background_check" not in websocket_response:
-                log(f"Response: {websocket_response}")
+                log(f"Response: {redaction.redact_response(websocket_response)}")
             return websocket_response
         except Exception as e:
             return self.generate_exception_response(e)
@@ -388,7 +389,9 @@ class ResponseGetter:
                 self.request_dict["label"],
                 self.request_dict.get("needs_backup", False),
             )
-            return {"response": f"Emulator set up - {self.request_dict}"}
+            return {
+                "response": f"Emulator set up - {redaction.redact_request(self.request_dict)}"
+            }
         elif self.command == "emulator-press-yes":
             emulator.press_yes()
             return {"response": "Pressed YES"}
@@ -398,7 +401,7 @@ class ResponseGetter:
         elif self.command == "emulator-input":
             value = self.request_dict["value"]
             emulator.input(value)
-            return {"response": f"Input into emulator: {value}"}
+            return {"response": f"Input into emulator: {len(value)} characters"}
         elif self.command == "emulator-input-pin":
             pin = self.request_dict["pin"]
             emulator.input_pin(pin)
